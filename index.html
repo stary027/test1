@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>클래식 지뢰찾기 (HTML5 Canvas)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef2f3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        #game-container {
+            background-color: #bdbdbd;
+            padding: 10px;
+            border-top: 3px solid #fff;
+            border-left: 3px solid #fff;
+            border-right: 3px solid #7b7b7b;
+            border-bottom: 3px solid #7b7b7b;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        #dashboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #bdbdbd;
+            border-top: 3px solid #7b7b7b;
+            border-left: 3px solid #7b7b7b;
+            border-right: 3px solid #fff;
+            border-bottom: 3px solid #fff;
+            padding: 5px 10px;
+            margin-bottom: 10px;
+        }
+
+        .counter {
+            background-color: #000;
+            color: #ff0000;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 24px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-top: 2px solid #7b7b7b;
+            border-left: 2px solid #7b7b7b;
+            border-right: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+            min-width: 45px;
+            text-align: center;
+        }
+
+        #face-btn {
+            font-size: 24px;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #bdbdbd;
+            border-top: 2px solid #fff;
+            border-left: 2px solid #fff;
+            border-right: 2px solid #7b7b7b;
+            border-bottom: 2px solid #7b7b7b;
+            cursor: pointer;
+        }
+
+        #face-btn:active {
+            border-top: 2px solid #7b7b7b;
+            border-left: 2px solid #7b7b7b;
+            border-right: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+        }
+
+        canvas {
+            display: block;
+            border-top: 3px solid #7b7b7b;
+            border-left: 3px solid #7b7b7b;
+            border-right: 3px solid #fff;
+            border-bottom: 3px solid #fff;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id-="main-wrapper">
+    <div id="game-container">
+        <div id="dashboard">
+            <div id="mine-count" class="counter">010</div>
+            <div id="face-btn">😀</div>
+            <div id="timer" class="counter">000</div>
+        </div>
+        <canvas id="minesweeper" width="288" height="288"></canvas>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('minesweeper');
+    const ctx = canvas.getContext('2d');
+    const faceBtn = document.getElementById('face-btn');
+    const mineCountEl = document.getElementById('mine-count');
+    const timerEl = document.getElementById('timer');
+
+    // 게임 설정 (초급 기준: 9x9, 지뢰 10개)
+    const ROWS = 9;
+    const COLS = 9;
+    const MINE_COUNT = 10;
+    const CELL_SIZE = 32; // 각 셀의 픽셀 크기
+
+    // 셀 숫자에 따른 텍스트 색상
+    const NUMBER_COLORS = [
+        '', '#0000ff', '#007b00', '#ff0000', '#00007b', 
+        '#7b0000', '#007b7b', '#000000', '#7b7b7b'
+    ];
+
+    let grid = [];
+    let gameOver = false;
+    let gameWon = false;
+    let firstClick = true;
+    let flagsPlaced = 0;
+    let timerInterval = null;
+    let timeElapsed = 0;
+
+    // 캔버스 크기 지정
+    canvas.width = COLS * CELL_SIZE;
+    canvas.height = ROWS * CELL_SIZE;
+
+    // 게임 초기화 함수
+    function initGame() {
+        grid = [];
+        gameOver = false;
+        gameWon = false;
+        firstClick = true;
+        flagsPlaced = 0;
+        timeElapsed = 0;
+        
+        clearInterval(timerInterval);
+        timerInterval = null;
+        
+        faceBtn.textContent = '😀';
+        updateDashboard();
+
+        // 빈 격자 생성
+        for (let r = 0; r < ROWS; r++) {
+            grid[r] = [];
+            for (let c = 0; c < COLS; c++) {
+                grid[r][c] = {
+                    row: r,
+                    col: c,
+                    isMine: false,
+                    isRevealed: false,
+                    isFlagged: false,
+                    neighborMines: 0
+                };
+            }
+        }
+        draw();
+    }
+
+    // 첫 번째 클릭 시 지뢰를 배치 (첫 클릭은 무조건 안전하도록 보장)
+    function generateMines(startRow, startCol) {
+        let minesPlanted = 0;
+        while (minesPlanted < MINE_COUNT) {
+            let r = Math.floor(Math.random() * ROWS);
+            let c = Math.floor(Math.random() * COLS);
+
+            // 이미 지뢰가 있거나, 첫 클릭 타일 및 그 주변 8방향일 경우는 제외
+            if (!grid[r][c].isMine && !(Math.abs(r - startRow) <= 1 && Math.abs(c - startCol) <= 1)) {
+                grid[r][c].isMine = true;
+                minesPlanted++;
+            }
+        }
+
+        // 주변 지뢰 개수 계산
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (!grid[r][c].isMine) {
+                    grid[r][c].neighborMines = countNeighborMines(r, c);
+                }
+            }
+        }
+    }
+
+    // 주변 8방향의 지뢰 개수 세기
+    function countNeighborMines(row, col) {
+        let count = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                let nr = row + dr;
+                let nc = col + dc;
+                if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+                    if (grid[nr][nc].isMine) count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    // 대시보드 UI 업데이트 (지뢰 개수 및 타이머 포맷팅)
+    function updateDashboard() {
+        const remainingMines = MINE_COUNT - flagsPlaced;
+        mineCountEl.textContent = String(Math.max(0, remainingMines)).padStart(3, '0');
+        timerEl.textContent = String(timeElapsed).padStart(3, '0');
+    }
+
+    // 타이머 시작
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            timeElapsed++;
+            if (timeElapsed > 999) timeElapsed = 999; // 최대 999초
+            updateDashboard();
+        }, 1000);
+    }
+
+    // 빈 칸 오픈 시 주변 빈 칸들도 연쇄적으로 오픈 (BFS/DFS 스타일 재귀)
+    function revealCell(row, col) {
+        if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return;
+        let cell = grid[row][col];
+        if (cell.isRevealed || cell.isFlagged) return;
+
+        cell.isRevealed = true;
+
+        if (cell.neighborMines === 0 && !cell.isMine) {
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    revealCell(row + dr, col + dc);
+                }
+            }
+        }
+    }
+
+    // 게임 승리 조건 체크 (지뢰를 제외한 모든 셀이 열렸는가?)
+    function checkWinCondition() {
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (!grid[r][c].isMine && !grid[r][c].isRevealed) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // 게임 오버 처리
+    function handleGameOver(won) {
+        gameOver = true;
+        clearInterval(timerInterval);
+        
+        if (won) {
+            gameWon = true;
+            faceBtn.textContent = '😎';
+            // 이겼을 때 남은 지뢰에 전부 깃발 표시
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c].isMine) grid[r][c].isFlagged = true;
+                }
+            }
+            flagsPlaced = MINE_COUNT;
+            updateDashboard();
+        } else {
+            faceBtn.textContent = '😵';
+            // 졌을 때 모든 지뢰 노출
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c].isMine) grid[r][c].isRevealed = true;
+                }
+            }
+        }
+        draw();
+    }
+
+    // 캔버스 그리기 함수
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                let cell = grid[r][c];
+                let x = c * CELL_SIZE;
+                let y = r * CELL_SIZE;
+
+                if (cell.isRevealed) {
+                    // 열린 셀 바닥면
+                    ctx.fillStyle = '#d9d9d9';
+                    ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+                    ctx.strokeStyle = '#7b7b7b';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x, y, CELL_SIZE, CELL_SIZE);
+
+                    if (cell.isMine) {
+                        // 지뢰 그리기
+                        ctx.fillStyle = '#000';
+                        ctx.beginPath();
+                        ctx.arc(x + CELL_SIZE/2, y + CELL_SIZE/2, CELL_SIZE/4, 0, Math.PI * 2);
+                        ctx.fill();
+                        
+                        // 지뢰 가시 촉수 효과 추가
+                        ctx.strokeStyle = '#000';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(x + 6, y + CELL_SIZE/2); ctx.lineTo(x + CELL_SIZE - 6, y + CELL_SIZE/2);
+                        ctx.moveTo(x + CELL_SIZE/2, y + 6); ctx.lineTo(x + CELL_SIZE/2, y + CELL_SIZE - 6);
+                        ctx.stroke();
+                    } else if (cell.neighborMines > 0) {
+                        // 숫자 그리기
+                        ctx.fillStyle = NUMBER_COLORS[cell.neighborMines];
+                        ctx.font = 'bold 18px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(cell.neighborMines, x + CELL_SIZE/2, y + CELL_SIZE/2 + 1);
+                    }
+                } else {
+                    // 닫힌 셀 (3D 입체 효과 구현)
+                    ctx.fillStyle = '#bdbdbd';
+                    ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+
+                    // 하이라이트 (왼쪽, 위쪽 흰색 테두리)
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y + CELL_SIZE);
+                    ctx.lineTo(x, y);
+                    ctx.lineTo(x + CELL_SIZE, y);
+                    ctx.stroke();
+
+                    // 그림자 (오른쪽, 아래쪽 어두운 테두리)
+                    ctx.strokeStyle = '#7b7b7b';
+                    ctx.beginPath();
+                    ctx.moveTo(x + CELL_SIZE, y);
+                    ctx.lineTo(x + CELL_SIZE, y + CELL_SIZE);
+                    ctx.lineTo(x, y + CELL_SIZE);
+                    ctx.stroke();
+
+                    // 깃발 표시
+                    if (cell.isFlagged) {
+                        ctx.fillStyle = '#ff0000'; // 깃발 천
+                        ctx.beginPath();
+                        ctx.moveTo(x + CELL_SIZE * 0.4, y + CELL_SIZE * 0.25);
+                        ctx.lineTo(x + CELL_SIZE * 0.75, y + CELL_SIZE * 0.4);
+                        ctx.lineTo(x + CELL_SIZE * 0.4, y + CELL_SIZE * 0.55);
+                        ctx.fill();
+
+                        ctx.strokeStyle = '#000'; // 깃발 대
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(x + CELL_SIZE * 0.4, y + CELL_SIZE * 0.25);
+                        ctx.lineTo(x + CELL_SIZE * 0.4, y + CELL_SIZE * 0.75);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+    }
+
+    // 마우스 클릭 이벤트 핸들러
+    canvas.addEventListener('mousedown', function(e) {
+        if (gameOver) return;
+
+        // 캔버스 내 정밀한 마우스 좌표 계산
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        const c = Math.floor(mouseX / CELL_SIZE);
+        const r = Math.floor(mouseY / CELL_SIZE);
+
+        if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+
+        let cell = grid[r][c];
+
+        // 1. 우클릭 (깃발 꽂기/해제)
+        if (e.button === 2) { 
+            if (!cell.isRevealed) {
+                if (cell.isFlagged) {
+                    cell.isFlagged = false;
+                    flagsPlaced--;
+                } else {
+                    // 세팅된 총 지뢰수를 초과해서 우클릭 하더라도 동작은 허용하되 카운터 반영
+                    cell.isFlagged = true;
+                    flagsPlaced++;
+                }
+                updateDashboard();
+                draw();
+            }
+        } 
+        // 2. 좌클릭 (셀 오픈)
+        else if (e.button === 0) { 
+            if (cell.isFlagged || cell.isRevealed) return;
+
+            // 첫 번째 클릭일 때 지뢰를 안전하게 깔아주고 타이머 시작
+            if (firstClick) {
+                firstClick = false;
+                generateMines(r, c);
+                startTimer();
+            }
+
+            if (cell.isMine) {
+                // 아쉽게도 지뢰를 밟음 -> 게임 오버
+                handleGameOver(false);
+            } else {
+                revealCell(r, c);
+                if (checkWinCondition()) {
+                    handleGameOver(true);
+                } else {
+                    draw();
+                }
+            }
+        }
+    });
+
+    // 우클릭 메뉴 팝업 방지
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    // 이모지 페이스 버튼 클릭 시 게임 리셋
+    faceBtn.addEventListener('click', initGame);
+
+    // 최초 게임 실행
+    initGame();
+</script>
+
+</body>
+</html>
