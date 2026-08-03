@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>식물의 광합성 탐구</title>
+<style>
+  :root{
+    --green:#2e9e5b; --green-d:#1f7a43; --blue:#2563eb; --co2:#e07b39; --o2:#2f80ed;
+    --bg:#f3f8f4; --card:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#d7e3da;
+    --warn:#8b5cf6;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.55;}
+  header{background:var(--green);color:#fff;padding:18px 20px;text-align:center;}
+  header h1{margin:0;font-size:26px;}
+  header p{margin:6px 0 0;font-size:15px;opacity:.95;}
+  .tabs{display:flex;gap:8px;justify-content:center;background:var(--green-d);padding:8px;}
+  .tabs button{font-size:17px;font-weight:700;border:none;border-radius:10px;padding:10px 22px;
+    cursor:pointer;background:rgba(255,255,255,.2);color:#fff;}
+  .tabs button.active{background:#fff;color:var(--green-d);}
+  main{max-width:1080px;margin:0 auto;padding:16px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;}
+  .card h2{margin:0 0 12px;font-size:19px;color:var(--green-d);}
+  .hint{background:#eef7f0;border-left:5px solid var(--green);border-radius:8px;padding:8px 12px;
+    font-size:14px;color:#37613f;margin-bottom:12px;}
+  /* plant cards */
+  .plants{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+  .plant{border:2px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;
+    background:#fafdfb;transition:.15s;}
+  .plant:hover{border-color:var(--green);}
+  .plant.sel{border-color:var(--green);background:#e7f6ec;box-shadow:0 0 0 2px #b7e3c5 inset;}
+  .plant .emo{font-size:30px;display:block;}
+  .plant .nm{font-size:13px;font-weight:700;margin-top:2px;}
+  /* controls */
+  .ctl-row{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-top:12px;}
+  .ctl{flex:1;min-width:220px;}
+  .ctl label{font-weight:700;font-size:15px;display:block;margin-bottom:6px;}
+  input[type=range]{width:100%;}
+  .leafval{font-weight:800;color:var(--green-d);font-size:16px;}
+  .lightbtn{font-size:16px;font-weight:800;border:none;border-radius:12px;padding:12px 18px;cursor:pointer;width:100%;}
+  .lightbtn.on{background:#ffe9a8;color:#8a6d1a;}
+  .lightbtn.off{background:#3a4250;color:#dfe6ef;}
+  /* result bars */
+  .bars{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .bar{border:1px solid var(--line);border-radius:10px;padding:10px 12px;}
+  .bar .t{font-size:14px;font-weight:700;display:flex;justify-content:space-between;}
+  .bar .track{height:16px;background:#eef2f0;border-radius:8px;margin-top:8px;overflow:hidden;}
+  .bar .fill{height:100%;border-radius:8px;transition:width .3s;}
+  .up .fill{background:var(--green);} .down .fill{background:var(--co2);}
+  .note{font-size:12.5px;color:var(--muted);margin-top:8px;}
+  /* graph */
+  .graphwrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .gbox{border:1px solid var(--line);border-radius:12px;padding:10px;}
+  .gbox h3{margin:0 0 4px;font-size:15px;}
+  canvas{width:100%;height:210px;display:block;}
+  .simctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;}
+  .simctl button{font-size:15px;font-weight:700;border:none;border-radius:10px;padding:9px 16px;cursor:pointer;
+    background:var(--green);color:#fff;}
+  .simctl button.ghost{background:#e7efea;color:var(--green-d);}
+  .simctl button.spd{background:#eef2f0;color:#374151;padding:7px 12px;}
+  .simctl button.spd.act{background:var(--blue);color:#fff;}
+  .timewrap{margin-top:12px;}
+  .timewrap .lab{display:flex;justify-content:space-between;font-size:14px;font-weight:700;}
+  .tval{color:var(--blue);}
+  .cmp{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin-top:10px;}
+  /* quiz */
+  .q{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+  .q .qt{font-weight:800;font-size:16px;margin-bottom:10px;}
+  .opt{display:block;width:100%;text-align:left;font-size:15px;border:2px solid var(--line);background:#fff;
+    border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;}
+  .opt:hover{border-color:var(--green);}
+  .opt.correct{border-color:var(--green);background:#e7f6ec;}
+  .opt.wrong{border-color:#e57373;background:#fdeaea;}
+  .fb{font-size:14px;border-radius:8px;padding:8px 10px;margin-top:4px;display:none;}
+  .fb.show{display:block;}
+  .fb.ok{background:#e7f6ec;color:#256b3b;}
+  .fb.no{background:#fdeaea;color:#a3352f;}
+  .fb .extra{display:block;margin-top:6px;color:#6d28d9;background:#f2ecfe;border-radius:6px;padding:6px 8px;}
+  #score{font-size:20px;font-weight:800;text-align:center;padding:12px;background:#eef7f0;border-radius:12px;}
+  .hidden{display:none;}
+  @media(max-width:720px){
+    .plants{grid-template-columns:repeat(3,1fr);}
+    .graphwrap,.bars{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌱 식물의 광합성 탐구</h1>
+  <p>식물마다, 잎 개수마다, 빛이 있을 때와 없을 때 기체가 어떻게 변하는지 실험해 봐요</p>
+</header>
+<div class="tabs">
+  <button id="tabSim" class="active" onclick="showTab('sim')">① 시뮬레이션</button>
+  <button id="tabQuiz" onclick="showTab('quiz')">② 퀴즈</button>
+</div>
+
+<main>
+<!-- ================= SIM ================= -->
+<section id="simView">
+  <div class="card">
+    <h2>1. 식물을 골라요</h2>
+    <div class="hint">👇 실험할 식물을 하나 눌러 보세요. 식물마다 광합성 능력이 조금씩 달라요.</div>
+    <div class="plants" id="plants"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. 조건을 정해요</h2>
+    <div class="ctl-row">
+      <div class="ctl">
+        <label>잎의 개수: <span class="leafval" id="leafval">3</span>개</label>
+        <input type="range" id="leaf" min="1" max="5" step="1" value="3" oninput="onLeaf()">
+      </div>
+      <div class="ctl">
+        <label>빛(차광막)</label>
+        <button id="light" class="lightbtn on" onclick="toggleLight()">☀️ 빛 켜짐 (광합성 O)</button>
+      </div>
+    </div>
+    <div class="hint" style="margin-top:12px">빛을 끄면 차광막을 덮은 것과 같아요. 광합성이 멈추고 <b>호흡만</b> 일어나요.</div>
+  </div>
+
+  <div class="card">
+    <h2>3. 지금까지 나타난 변화량</h2>
+    <div class="bars">
+      <div class="bar up" id="bO2"><div class="t"><span>🫧 산소(O₂)</span><span class="v">+0 ppm</span></div><div class="track"><div class="fill" style="width:0"></div></div></div>
+      <div class="bar up" id="bGlu"><div class="t"><span>🍬 포도당(양분)</span><span class="v">+0</span></div><div class="track"><div class="fill" style="width:0"></div></div></div>
+      <div class="bar down" id="bCO2"><div class="t"><span>💨 이산화탄소(CO₂)</span><span class="v">-0 ppm</span></div><div class="track"><div class="fill" style="width:0"></div></div></div>
+      <div class="bar down" id="bH2O"><div class="t"><span>💧 물(H₂O)</span><span class="v">-0</span></div><div class="track"><div class="fill" style="width:0"></div></div></div>
+    </div>
+    <div class="note">※ 포도당·물은 실제 화학 정량이 아닌 <b>교육용 상대 수치(임의 단위)</b>예요. 산소·이산화탄소는 센서 측정값처럼 표시했어요.</div>
+  </div>
+
+  <div class="card">
+    <h2>4. 기체 센서 그래프 (10분 실험)</h2>
+    <div class="hint">🕒 실제 광합성 실험은 약 <b>10분</b> 걸려요. ▶ 재생으로 천천히 보거나, 아래 <b>시간 슬라이더</b>를 움직여 원하는 순간의 값을 바로 확인하세요.</div>
+    <div class="graphwrap">
+      <div class="gbox"><h3 style="color:var(--co2)">💨 이산화탄소(CO₂) 센서 — 단위: ppm</h3><canvas id="cvCO2"></canvas></div>
+      <div class="gbox"><h3 style="color:var(--o2)">🫧 산소(O₂) 센서 — 단위: % (축 확대)</h3><canvas id="cvO2"></canvas></div>
+    </div>
+
+    <div class="timewrap">
+      <div class="lab"><span>⏱️ 경과 시간</span><span class="tval" id="tlab">0분 00초</span></div>
+      <input type="range" id="time" min="0" max="600" step="10" value="0" oninput="onTime()">
+    </div>
+
+    <div class="simctl">
+      <button id="play" onclick="togglePlay()">▶ 재생</button>
+      <button class="ghost" onclick="resetSim()">↺ 처음으로</button>
+      <span style="font-size:13px;color:var(--muted)">재생 속도:</span>
+      <button class="spd" data-s="1" onclick="setSpeed(1)">×1(실제)</button>
+      <button class="spd act" data-s="10" onclick="setSpeed(10)">×10</button>
+      <button class="spd" data-s="60" onclick="setSpeed(60)">×60</button>
+    </div>
+
+    <div class="cmp">
+      <input type="checkbox" id="cmp" onchange="draw()">
+      <label for="cmp">🔍 빛 있을 때 vs 없을 때 비교하기 (반대 조건을 점선으로 겹쳐 보여줘요)</label>
+    </div>
+    <div class="note">📌 산소는 처음부터 공기 중에 약 21%나 있고, 챔버 속 이산화탄소는 약 420ppm뿐이라 <b>산소 변화는 아주 작아요(최대 약 +0.04%)</b>. 그래서 산소 그래프는 축을 크게 확대했어요. 이산화탄소는 0이 아니라 <b>광보상점</b> 부근에서 멈춰요.</div>
+  </div>
+</section>
+
+<!-- ================= QUIZ ================= -->
+<section id="quizView" class="hidden">
+  <div class="card">
+    <h2>✅ 광합성 퀴즈</h2>
+    <div class="hint">시뮬레이션에서 알게 된 내용을 확인해 봐요. 보기를 누르면 바로 정답과 설명이 나와요!</div>
+    <div id="quizList"></div>
+    <div id="score" class="hidden"></div>
+    <div style="text-align:center;margin-top:12px">
+      <button class="simctl" style="font-size:16px;font-weight:800;border:none;border-radius:10px;padding:10px 20px;background:var(--green);color:#fff;cursor:pointer" onclick="resetQuiz()">🔄 퀴즈 다시 풀기</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+/* =========================================================
+   [교사 수정 영역] 10종 식물 데이터
+   photo : 광합성 계수(클수록 산소·포도당을 많이 만듦)
+   resp  : 호흡 계수(빛이 없을 때 CO2를 내보내는 세기)
+   cc    : 광보상점(ppm) — CO2가 이 값 아래로는 잘 안 내려감(0이 아님)
+   ========================================================= */
+const PLANTS=[
+  {nm:"고춧잎",emo:"🌶️",photo:9, resp:2, cc:70},
+  {nm:"제라늄",emo:"🌺",photo:8, resp:2, cc:75},
+  {nm:"청경채",emo:"🥬",photo:10,resp:2, cc:60},
+  {nm:"상추",  emo:"🥗",photo:7, resp:2, cc:80},
+  {nm:"시금치",emo:"🍃",photo:11,resp:3, cc:55},
+  {nm:"토마토잎",emo:"🍅",photo:9,resp:3, cc:70},
+  {nm:"강낭콩잎",emo:"🫘",photo:8,resp:2, cc:75},
+  {nm:"봉숭아",emo:"🌸",photo:6, resp:2, cc:85},
+  {nm:"해바라기잎",emo:"🌻",photo:12,resp:3,cc:50},
+  {nm:"옥수수잎",emo:"🌽",photo:11,resp:2, cc:45}
+];
+
+/* ===== 실험 상수 (교사 수정 가능) ===== */
+const C0=420;        // 시작 이산화탄소 농도(ppm) = 대기 평균
+const O2_0=20.95;    // 시작 산소 농도(%) = 대기 평균
+const TOTAL=600;     // 총 실험 시간(초) = 10분
+const CO2_MIN=0, CO2_MAX=450;      // CO2 그래프 축 범위(ppm)
+const O2_MIN=20.90, O2_MAX=21.05;  // O2 그래프 축 범위(%) — 변화가 작아 확대함
+
+let state={plant:2, leaf:3, light:true, t:0, speed:10, playing:false};
+
+/* ---------- 시뮬레이션 계산 ---------- */
+// 시간 t(초)에서의 CO2 농도(ppm). 빛 유무를 인자로 받아 비교에도 사용
+function co2At(t,light){
+  const p=PLANTS[state.plant], leaf=state.leaf;
+  if(light){
+    // 광합성: 보상점 cc를 향해 지수적으로 감소 (잎·광합성계수 클수록 빠름)
+    const tau = 260 / ((p.photo/9) * (leaf/3));   // 시간상수(작을수록 빠름)
+    return p.cc + (C0 - p.cc) * Math.exp(-t/tau);
+  }else{
+    // 호흡만: CO2가 서서히 증가(포화 형태)
+    const rmax = p.resp * leaf * 22;              // 10분 동안 최대 상승폭
+    return C0 + rmax * (1 - Math.exp(-t/300));
+  }
+}
+// O2(%)는 화학량 1:1 관계로 CO2 변화로부터 자동 계산
+// CO2가 1ppm 줄면 O2가 1ppm(=0.0001%) 늘어남
+function o2At(t,light){
+  const consumed = C0 - co2At(t,light);   // (+)면 CO2 소모→O2 증가
+  return O2_0 + consumed/10000;
+}
+
+/* ---------- 화면 렌더 ---------- */
+function buildPlants(){
+  const box=document.getElementById('plants'); box.innerHTML='';
+  PLANTS.forEach((p,i)=>{
+    const d=document.createElement('div');
+    d.className='plant'+(i===state.plant?' sel':'');
+    d.innerHTML=`<span class="emo">${p.emo}</span><span class="nm">${p.nm}</span>`;
+    d.onclick=()=>{state.plant=i;buildPlants();update();};
+    box.appendChild(d);
+  });
+}
+function onLeaf(){state.leaf=+document.getElementById('leaf').value;
+  document.getElementById('leafval').textContent=state.leaf;update();}
+function toggleLight(){state.light=!state.light;
+  const b=document.getElementById('light');
+  b.className='lightbtn '+(state.light?'on':'off');
+  b.textContent=state.light?'☀️ 빛 켜짐 (광합성 O)':'🌑 빛 꺼짐 (차광막 · 호흡만)';
+  update();}
+function onTime(){state.t=+document.getElementById('time').value;update();}
+function setSpeed(s){state.speed=s;
+  document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('act',+b.dataset.s===s));}
+
+function togglePlay(){
+  state.playing=!state.playing;
+  document.getElementById('play').textContent=state.playing?'⏸ 정지':'▶ 재생';
+  if(state.playing){
+    if(state.t>=TOTAL) state.t=0;
+    tick();
+  }
+}
+let timer=null;
+function tick(){
+  if(!state.playing) return;
+  state.t += state.speed*0.2;            // 200ms마다 진행
+  if(state.t>=TOTAL){state.t=TOTAL;state.playing=false;
+    document.getElementById('play').textContent='▶ 재생';}
+  document.getElementById('time').value=Math.round(state.t/10)*10;
+  update();
+  if(state.playing) timer=setTimeout(tick,200);
+}
+function resetSim(){state.playing=false;state.t=0;
+  document.getElementById('play').textContent='▶ 재생';
+  document.getElementById('time').value=0;update();}
+
+function fmtTime(t){const m=Math.floor(t/60),s=Math.round(t%60);
+  return `${m}분 ${String(s).padStart(2,'0')}초`;}
+
+function update(){
+  const t=state.t, light=state.light;
+  document.getElementById('tlab').textContent=fmtTime(t);
+  // ----- 변화량 바 -----
+  const co2now=co2At(t,light);
+  const co2drop=C0-co2now;                 // 광합성이면 (+)
+  const o2gain=co2drop;                     // ppm 기준 1:1
+  const glu=co2drop/6;                      // 포도당(상대)
+  const water=co2drop*0.9;                  // 물(상대)
+  const sign=(v)=> (v>=0?'+':'-')+Math.abs(v).toFixed(v>=100?0:1);
+  setBar('bO2', o2gain, 400, `${sign(o2gain)} ppm`, o2gain>=0);
+  setBar('bGlu', glu, 70, `${sign(glu)}`, glu>=0);
+  setBar('bCO2', -co2drop, 400, `${(co2drop>=0?'-':'+')+Math.abs(co2drop).toFixed(0)} ppm`, co2drop<0);
+  setBar('bH2O', -water, 360, `${(water>=0?'-':'+')+Math.abs(water).toFixed(0)}`, water<0);
+  draw();
+}
+function setBar(id,val,max,label,isUp){
+  const el=document.getElementById(id);
+  el.className='bar '+(isUp?'up':'down');
+  el.querySelector('.v').textContent=label;
+  el.querySelector('.fill').style.width=Math.min(100,Math.abs(val)/max*100)+'%';
+}
+
+/* ---------- 그래프 그리기 ---------- */
+function draw(){
+  drawGraph('cvCO2', co2At, CO2_MIN, CO2_MAX, C0, '#e07b39', 'ppm', 0);
+  drawGraph('cvO2',  o2At,  O2_MIN,  O2_MAX,  O2_0, '#2f80ed', '%', 2);
+}
+function drawGraph(id,fn,ymin,ymax,base,color,unit,dec){
+  const cv=document.getElementById(id);
+  const dpr=window.devicePixelRatio||1;
+  const W=cv.clientWidth, H=210;
+  cv.width=W*dpr; cv.height=H*dpr;
+  const g=cv.getContext('2d'); g.scale(dpr,dpr);
+  g.clearRect(0,0,W,H);
+  const L=52,R=12,T=12,B=26, pw=W-L-R, ph=H-T-B;
+  const X=t=>L+(t/TOTAL)*pw;
+  const Y=v=>T+ph-((v-ymin)/(ymax-ymin))*ph;
+  // 격자 + y라벨
+  g.font='11px sans-serif'; g.fillStyle='#94a3b8'; g.strokeStyle='#eef2f0';
+  for(let i=0;i<=4;i++){
+    const v=ymin+(ymax-ymin)*i/4, y=Y(v);
+    g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
+    g.textAlign='right';g.fillText(v.toFixed(dec),L-6,y+3);
+  }
+  // x라벨(분)
+  g.textAlign='center';
+  for(let m=0;m<=10;m+=2){const x=X(m*60);g.fillText(m+'분',x,H-8);}
+  // 기준선(대기 평균)
+  g.strokeStyle='#b0b8c1';g.setLineDash([5,4]);
+  const yb=Y(base);g.beginPath();g.moveTo(L,yb);g.lineTo(W-R,yb);g.stroke();
+  g.setLineDash([]);g.fillStyle='#9aa3ad';g.textAlign='left';
+  g.fillText('대기 평균 '+base.toFixed(dec)+unit, L+4, yb-4);
+
+  // 비교 곡선(반대 조건, 점선)
+  const cmp=document.getElementById('cmp').checked;
+  if(cmp){
+    g.strokeStyle=color;g.globalAlpha=.4;g.setLineDash([6,5]);g.lineWidth=2;
+    g.beginPath();
+    for(let t=0;t<=state.t;t+=5){const v=fn(t,!state.light);
+      (t===0?g.moveTo(X(t),Y(v)):g.lineTo(X(t),Y(v)));}
+    g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  }
+  // 실제 곡선
+  g.strokeStyle=color;g.lineWidth=3;g.beginPath();
+  for(let t=0;t<=state.t;t+=5){const v=fn(t,state.light);
+    (t===0?g.moveTo(X(t),Y(v)):g.lineTo(X(t),Y(v)));}
+  g.stroke();
+  // 현재 값 점 + 라벨
+  const cur=fn(state.t,state.light);
+  const cx=X(state.t),cy=Y(cur);
+  g.fillStyle=color;g.beginPath();g.arc(cx,cy,4,0,7);g.fill();
+  g.fillStyle='#374151';g.font='bold 13px sans-serif';g.textAlign='center';
+  const lx=Math.min(Math.max(cx,L+24),W-R-24);
+  g.fillText(cur.toFixed(dec)+unit, lx, cy-8);
+}
+
+/* ================= QUIZ ================= */
+const QUIZ=[
+ {q:"잎의 개수가 많아지면 산소(O₂) 발생량은 어떻게 될까요?",
+  o:["점점 줄어든다","변화가 없다","점점 늘어난다"],a:2,
+  e:"잎이 많을수록 광합성을 더 많이 해서 산소가 더 많이 나와요."},
+ {q:"차광막을 덮어 빛을 완전히 막으면 이산화탄소(CO₂) 농도는?",
+  o:["점점 낮아진다","점점 높아진다","그대로다"],a:1,
+  e:"빛이 없으면 광합성이 멈추고 호흡만 해서 이산화탄소가 오히려 늘어나요."},
+ {q:"광합성으로 식물이 만드는 '양분'은 무엇일까요?",
+  o:["산소","포도당","이산화탄소"],a:1,
+  e:"식물은 광합성으로 포도당(양분)을 만들고, 산소는 밖으로 내보내요."},
+ {q:"빛이 있을 때 광합성으로 식물이 사용(소모)하는 것은?",
+  o:["이산화탄소와 물","산소와 포도당","빛과 산소"],a:0,
+  e:"광합성은 이산화탄소와 물을 재료로 써서 포도당과 산소를 만들어요."},
+ {q:"밀폐 챔버에서 빛을 켜고 오래 두면 이산화탄소는?",
+  o:["0ppm까지 계속 내려간다","광보상점 근처에서 멈춘다","다시 올라간다"],a:1,
+  e:"광합성량과 호흡량이 같아지는 광보상점(약 40~80ppm)에서 더 안 내려가요."},
+ {q:"같은 조건이라면 어떤 식물이 산소를 더 많이 만들까요?",
+  o:["광합성 계수가 큰 식물","잎이 적은 식물","빛을 막은 식물"],a:0,
+  e:"광합성 능력(계수)이 크고 잎이 많을수록 산소를 더 많이 만들어요."},
+ {q:"식물이 빛을 받아 만든 양분을 분해하여 생명 활동에 필요한 에너지를 얻는 과정은?",
+  o:["광합성","호흡","증산작용"],a:1,
+  e:"광합성으로 <b>만들어 둔</b> 양분을 산소를 이용해 분해하면서 에너지를 얻는 과정이 바로 '호흡'이에요. 식물도 동물처럼 호흡을 해요.",
+  ex:{0:"👉 광합성은 에너지를 '얻는' 과정이 아니라, 빛을 이용해 양분(포도당)을 <b>만들어 저장</b>하는 과정이에요. 그 저장된 양분을 <b>호흡</b>으로 분해해야 비로소 에너지가 나와요."}},
+ {q:"광합성이 일어날 때 산소(O₂) 그래프의 모양은?",
+  o:["점점 올라간다","점점 내려간다","변하지 않는다"],a:0,
+  e:"광합성으로 산소를 내보내므로 산소 농도가 조금씩 올라가요."},
+ {q:"실험에서 산소는 겨우 조금(예: 21.0%→약 21.04%)만 오르는 까닭은?",
+  o:["센서가 고장 나서","공기 중에 이미 산소가 아주 많아서","식물이 산소를 싫어해서"],a:1,
+  e:"공기에는 산소가 이미 약 21%나 있고 챔버 속 이산화탄소는 약 420ppm뿐이라, 바꿀 수 있는 양이 적어 산소는 조금만 올라가요."},
+ {q:"광합성과 호흡에 대한 설명으로 옳은 것은?",
+  o:["식물은 호흡을 하지 않는다","식물은 광합성만, 호흡은 안 한다","식물은 광합성도 하고 호흡도 한다"],a:2,
+  e:"식물은 빛이 있을 때 광합성을 하고, 낮과 밤 모두 호흡도 해요."}
+];
+let answered=0, correct=0;
+function buildQuiz(){
+  const box=document.getElementById('quizList');box.innerHTML='';
+  answered=0;correct=0;
+  document.getElementById('score').classList.add('hidden');
+  QUIZ.forEach((item,qi)=>{
+    const d=document.createElement('div');d.className='q';
+    let h=`<div class="qt">${qi+1}. ${item.q}</div>`;
+    item.o.forEach((op,oi)=>{h+=`<button class="opt" id="q${qi}o${oi}" onclick="pick(${qi},${oi})">${op}</button>`;});
+    h+=`<div class="fb" id="fb${qi}"></div>`;
+    d.innerHTML=h;box.appendChild(d);
+  });
+}
+function pick(qi,oi){
+  const item=QUIZ[qi];
+  if(document.getElementById('q'+qi+'o0').disabled) return; // 이미 답함
+  const ok=(oi===item.a);
+  for(let k=0;k<item.o.length;k++){
+    const b=document.getElementById('q'+qi+'o'+k);b.disabled=true;
+    if(k===item.a)b.classList.add('correct');
+  }
+  if(!ok)document.getElementById('q'+qi+'o'+oi).classList.add('wrong');
+  const fb=document.getElementById('fb'+qi);
+  fb.className='fb show '+(ok?'ok':'no');
+  let msg=(ok?'⭕ 정답! ':'❌ 아쉬워요. ')+item.e;
+  if(!ok && item.ex && item.ex[oi])msg+=`<span class="extra">${item.ex[oi]}</span>`;
+  fb.innerHTML=msg;
+  answered++; if(ok)correct++;
+  if(answered===QUIZ.length){
+    const s=document.getElementById('score');s.classList.remove('hidden');
+    let m = correct===QUIZ.length?'🎉 완벽해요! 광합성 박사님!':
+            correct>=7?'👍 잘했어요! 조금만 더 복습해요.':
+            '💪 시뮬레이션을 다시 보고 도전해 봐요!';
+    s.innerHTML=`${QUIZ.length}문제 중 <span style="color:var(--green-d)">${correct}</span>문제 정답!<br>${m}`;
+    s.scrollIntoView({behavior:'smooth'});
+  }
+}
+function resetQuiz(){buildQuiz();window.scrollTo({top:0,behavior:'smooth'});}
+
+/* ---------- 탭 ---------- */
+function showTab(t){
+  document.getElementById('simView').classList.toggle('hidden',t!=='sim');
+  document.getElementById('quizView').classList.toggle('hidden',t!=='quiz');
+  document.getElementById('tabSim').classList.toggle('active',t==='sim');
+  document.getElementById('tabQuiz').classList.toggle('active',t==='quiz');
+  if(t==='sim') draw();
+}
+/* ---------- 시작 ---------- */
+buildPlants();buildQuiz();update();
+window.addEventListener('resize',draw);
+</script>
+</body>
+</html>
